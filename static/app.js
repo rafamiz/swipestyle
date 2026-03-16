@@ -112,8 +112,8 @@ function renderStack() {
   }
   emptyState && (emptyState.style.display = "none");
 
-  // Show up to 3 cards (top-most last so it's on top in DOM)
-  const visible = feedQueue.slice(0, 3).reverse();
+  // Show up to 3 cards; CSS z-index makes :first-child the top card
+  const visible = feedQueue.slice(0, 3);
   visible.forEach(p => stack.appendChild(buildCard(p)));
 }
 
@@ -244,7 +244,7 @@ function triggerSwipe(card, direction) {
 
 /* ── Button swipes (accessible) ── */
 window.swipeAction = function(direction) {
-  const topCard = stack.querySelector(".card:last-child");
+  const topCard = stack.querySelector(".card:first-child");
   if (topCard && !isAnimating) triggerSwipe(topCard, direction);
 };
 
