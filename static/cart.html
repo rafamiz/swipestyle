@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Carrito — SwipeStyle</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="page">
+    <div class="page-header">🛒 Carrito</div>
+
+    <div class="product-grid" id="grid"></div>
+
+    <div class="empty-page" id="empty" style="display:none;">
+      <div class="icon">🛒</div>
+      <p>Tu carrito está vacío</p>
+      <p style="font-size:13px;">Deslizá hacia arriba para agregar productos</p>
+      <a href="/" class="btn btn-primary" style="margin-top:8px;max-width:200px;">Explorar</a>
+    </div>
+
+    <nav class="bottom-nav">
+      <a href="/" class="nav-item">
+        <div class="nav-icon">🔥</div>
+        <span>Explorar</span>
+      </a>
+      <a href="/static/wishlist.html" class="nav-item">
+        <div class="nav-icon">❤️<span class="badge" id="badge-wish"></span></div>
+        <span>Wishlist</span>
+      </a>
+      <a href="/static/cart.html" class="nav-item active">
+        <div class="nav-icon">🛒<span class="badge" id="badge-cart"></span></div>
+        <span>Carrito</span>
+      </a>
+    </nav>
+  </div>
+
+  <script>
+    const deviceId = localStorage.getItem("swipestyle_device_id") || "";
+
+    function formatPrice(p) {
+      return Number(p).toLocaleString("es-AR", { minimumFractionDigits: 0 });
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    async function removeItem(productId, card) {
+      await fetch(`/api/cart/${productId}?device_id=${deviceId}`, { method: "DELETE" });
+      card.remove();
+      checkEmpty();
+      updateBadges();
+    }
+
+    function checkEmpty() {
+      const grid = document.getElementById("grid");
+      const empty = document.getElementById("empty");
+      if (grid.children.length === 0) {
+        grid.style.display = "none";
+        empty.style.display = "flex";
+      }
+    }
+
+    async function updateBadges() {
+      try {
+        const res = await fetch(`/api/stats?device_id=${deviceId}`);
+        const stats = await res.json();
+        const cb = document.getElementById("badge-cart");
+        const wb = document.getElementById("badge-wish");
+        cb.textContent = stats.cart_count || "";
+        cb.classList.toggle("visible", stats.cart_count > 0);
+        wb.textContent = stats.wishlist_count || "";
+        wb.classList.toggle("visible", stats.wishlist_count > 0);
+      } catch (_) {}
+    }
+
+    async function load() {
+      const res = await fetch(`/api/cart?device_id=${deviceId}`);
+      const items = await res.json();
+      const grid = document.getElementById("grid");
+      const empty = document.getElementById("empty");
+
+      if (items.length === 0) {
+        grid.style.display = "none";
+        empty.style.display = "flex";
+        return;
+      }
+
+      items.forEach(p => {
+        const card = document.createElement("div");
+        card.className = "product-card";
+        card.innerHTML = `
+          <img src="${escapeHtml(p.image_url || p.thumbnail)}" alt="${escapeHtml(p.title)}" loading="lazy" />
+          <div class="product-card-info">
+            <div class="product-card-title">${escapeHtml(p.title)}</div>
+            <div class="product-card-price">$${formatPrice(p.price)}</div>
+            <a href="${escapeHtml(p.product_url)}" target="_blank" rel="noopener" class="btn btn-primary">Comprar</a>
+            <button class="btn btn-danger" data-id="${p.id}">Eliminar</button>
+          </div>
+        `;
+        card.querySelector(".btn-danger").addEventListener("click", () => removeItem(p.id, card));
+        grid.appendChild(card);
+      });
+
+      updateBadges();
+    }
+
+    load();
+  </script>
+</body>
+</html>
